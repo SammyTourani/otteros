@@ -12,6 +12,8 @@ import urllib.request
 
 # Repository details
 HTML5LIB_REPO = "https://github.com/html5lib/html5lib-tests.git"
+# The upstream HEAD when tests/html5lib_oracle.rs was written; later commits add new cases.
+HTML5LIB_COMMIT = "224991ec10db04f056a89eed8b0bd8695fd2950e"
 
 # Paths
 THIRD_PARTY = Path(__file__).parent.parent / "third_party"
@@ -34,6 +36,7 @@ def fetch_html5lib():
         ["git", "clone", HTML5LIB_REPO, str(HTML5LIB_DIR)],
         check=True
     )
+    subprocess.run(["git", "-C", str(HTML5LIB_DIR), "checkout", "-q", HTML5LIB_COMMIT], check=True)
     print(f"[+] html5lib-tests fetched")
 
 def fetch_entities():

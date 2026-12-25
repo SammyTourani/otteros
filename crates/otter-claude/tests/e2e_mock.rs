@@ -5,11 +5,17 @@ use otter_json::Object;
 use otter_http::Url;
 use std::net::TcpStream;
 use std::process::{Command, Stdio, Child};
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
+/// A server started by a parallel test holds a copy of our probe socket until it execs, so the port
+/// would answer before our own server is up. Start servers one at a time.
+static STARTING: Mutex<()> = Mutex::new(());
+
 /// Spawn the mock server on a free port, returning (port, process)
 fn spawn_mock_server() -> (u16, Child) {
+    let _starting = STARTING.lock().unwrap();
     // Find a free port by trying to bind
     let listener = std::net::TcpListener::bind("127.0.0.1:0")
         .expect("Failed to find free port");
@@ -17,7 +23,7 @@ fn spawn_mock_server() -> (u16, Child) {
     drop(listener);
 
     let child = Command::new("python3")
-        .arg("/Users/sammytourani/Projects/otteros/scripts/claude-mock-server.py")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/claude-mock-server.py"))
         .arg("--port")
         .arg(port.to_string())
         .stdout(Stdio::null())
@@ -25,10 +31,14 @@ fn spawn_mock_server() -> (u16, Child) {
         .spawn()
         .expect("Failed to spawn mock server");
 
-    // Wait for server to be ready
-    thread::sleep(Duration::from_millis(300));
+    for _ in 0..100 {
+        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            return (port, child);
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 
-    (port, child)
+    panic!("Mock server did not start in time");
 }
 
 #[test]
