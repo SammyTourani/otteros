@@ -1,14 +1,20 @@
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::process::{Child, Command};
+use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
 use otter_http::{Request, ResponseParser, ResponseEvent, Url};
 
+/// A server started by a parallel test holds a copy of our probe socket until it execs, so the port
+/// would answer before our own server is up. Start servers one at a time.
+static STARTING: Mutex<()> = Mutex::new(());
+
 /// Start the test HTTP server on a random port
 #[allow(clippy::zombie_processes)]
 fn start_test_server() -> (u16, Child) {
+    let _starting = STARTING.lock().unwrap();
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let port = listener.local_addr().expect("local_addr").port();
     drop(listener);
