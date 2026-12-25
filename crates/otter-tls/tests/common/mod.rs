@@ -12,6 +12,7 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use otter_tls::{ClientConnection, Event, Rng, TlsError};
@@ -66,8 +67,13 @@ pub const NOW_NORMAL: u64 = 1_748_736_000;
 /// (and after `leaf_expired`'s own 2020-02-01Z `notAfter`).
 pub const AFTER_ALL_EXPIRED: u64 = 2_051_308_800;
 
+/// A server started by a parallel test holds a copy of every open socket until it execs, so a port
+/// found by [`free_port`] could answer before its own server is up. This keeps the two apart.
+static STARTING: Mutex<()> = Mutex::new(());
+
 /// Finds a currently-free TCP port on localhost by briefly binding to port 0.
 pub fn free_port() -> u16 {
+    let _starting = STARTING.lock().unwrap();
     TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port").local_addr().expect("local_addr").port()
 }
 
@@ -111,7 +117,14 @@ pub fn start_s_server(port: u16, leaf_pem: &PathBuf, key_pem: &PathBuf, intermed
     if let Some(suite) = ciphersuite {
         cmd.arg("-ciphersuites").arg(suite);
     }
+    spawn_server(&mut cmd, port)
+}
+
+/// Runs `cmd` and waits for it to accept connections on `port`.
+pub fn spawn_server(cmd: &mut Command, port: u16) -> OpensslServer {
+    let starting = STARTING.lock().unwrap();
     let child = cmd.spawn().expect("spawn openssl s_server (is /opt/homebrew/bin/openssl installed?)");
+    drop(starting);
     let server = OpensslServer { child };
     wait_for_port(port);
     server

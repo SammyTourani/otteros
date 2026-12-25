@@ -1,5 +1,5 @@
 use otter_claude::{
-    Client, ApiKey, ClientConfig, Conversation, Message, ContentBlock, Tool, TurnEvent, StopReason,
+    ApiKey, Conversation, Message, ContentBlock, Tool, TurnEvent, StopReason,
 };
 use otter_json::{Object, Value};
 
@@ -8,14 +8,6 @@ fn test_api_key_redaction() {
     let key = ApiKey::new("sk-test-secret-12345");
     assert_eq!(format!("{:?}", key), "<redacted>");
     assert_eq!(format!("{}", key), "<redacted>");
-}
-
-#[test]
-fn test_client_creation() {
-    let config = ClientConfig::new(ApiKey::new("test-key"));
-    let client = Client::new(config);
-    // Just verify it creates without panic
-    let _ = client;
 }
 
 #[test]
@@ -202,8 +194,7 @@ data: {"type": "message_stop"}
     parser.feed(sse_data.as_bytes());
 
     let events: Vec<_> = core::iter::from_fn(|| parser.next_event()).collect();
-    // Should handle unknown events gracefully without panicking
-    let _ = events;
+    assert!(matches!(events.as_slice(), [TurnEvent::Stop { reason: StopReason::EndTurn }]), "{events:?}");
 }
 
 #[test]
