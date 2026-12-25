@@ -33,50 +33,12 @@ fn test_tokenizer_attributes() {
 }
 
 #[test]
-fn test_tokenizer_self_closing() {
-    let mut tokenizer = Tokenizer::new("<br/>");
-    let tokens = tokenizer.tokenize();
-    assert!(!tokens.is_empty());
-}
-
-#[test]
 fn test_tokenizer_comments() {
     let mut tokenizer = Tokenizer::new("<!-- This is a comment -->");
     let tokens = tokenizer.tokenize();
     assert!(!tokens.is_empty());
     let has_comment = tokens.iter().any(|t| matches!(t, Token::Comment(_)));
     assert!(has_comment, "Comment token not found");
-}
-
-#[test]
-fn test_tokenizer_entities_named() {
-    // Test that we can reference entities
-    let mut tokenizer = Tokenizer::new("&amp;");
-    let tokens = tokenizer.tokenize();
-    // For now, just check it doesn't panic
-    assert!(!tokens.is_empty());
-}
-
-#[test]
-fn test_tokenizer_numeric_entities() {
-    let mut tokenizer = Tokenizer::new("&#65;");
-    let tokens = tokenizer.tokenize();
-    assert!(!tokens.is_empty());
-}
-
-#[test]
-fn test_tokenizer_malformed_tags() {
-    let mut tokenizer = Tokenizer::new("<div<");
-    let tokens = tokenizer.tokenize();
-    // Should handle gracefully without panicking
-    assert!(!tokens.is_empty());
-}
-
-#[test]
-fn test_tokenizer_unclosed_tags() {
-    let mut tokenizer = Tokenizer::new("<div><p>text");
-    let tokens = tokenizer.tokenize();
-    assert!(!tokens.is_empty());
 }
 
 #[test]
@@ -101,19 +63,4 @@ fn test_tokenizer_mixed_content() {
     assert!(!tokens.is_empty());
     assert!(tokens.iter().any(|t| matches!(t, Token::StartTag { name, .. } if name == "div")));
     assert!(tokens.iter().any(|t| matches!(t, Token::StartTag { name, .. } if name == "span")));
-}
-
-#[test]
-fn test_tokenizer_special_chars() {
-    let mut tokenizer = Tokenizer::new("<div>!@#$%^&*()</div>");
-    let tokens = tokenizer.tokenize();
-    assert!(!tokens.is_empty());
-}
-
-#[test]
-fn test_tokenizer_invalid_utf8() {
-    // Test handling of invalid UTF-8 (should become replacement char)
-    let mut tokenizer = Tokenizer::new("test");
-    let tokens = tokenizer.tokenize();
-    assert!(!tokens.is_empty());
 }

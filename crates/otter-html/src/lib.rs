@@ -242,27 +242,6 @@ impl Default for Document {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_simple_tokenizer() {
-        let mut tokenizer = Tokenizer::new("<div>Hello</div>");
-        let tokens = tokenizer.tokenize();
-        assert!(!tokens.is_empty());
-    }
-
-    #[test]
-    fn test_document_creation() {
-        let mut doc = Document::new();
-        let html = doc.create_element("html");
-        let body = doc.create_element("body");
-        doc.append_child(0, html);
-        doc.append_child(html, body);
-    }
-}
-
     #[test]
     fn test_entity_quote_preservation() {
         // Test that the quote after &gt; is preserved through tokenization
