@@ -7,7 +7,7 @@ use otter_json::{parse_str, Value};
 
 use crate::format::validate_schema;
 use crate::os::Os;
-use crate::policy::{error_message, is_binary, is_protected, is_writable_location, should_show_as_text};
+use crate::policy::{decode_utf8, error_message, is_binary, is_protected, is_writable_location, should_show_as_text};
 use crate::{Approval, Content, LogEntry, Outcome, ToolResult};
 use crate::normalize;
 use crate::spec::TOOLS;
@@ -286,17 +286,17 @@ impl<O: Os> Session<O> {
                 let output = if is_binary(&data) {
                     format!("[binary file, {} bytes]", total_size)
                 } else {
-                    // Try to decode as UTF-8, cutting at character boundaries.
-                    match alloc::string::String::from_utf8(data.clone()) {
-                        Ok(text) => {
-                            if total_size > LIMIT as u64 {
+                    let truncated = total_size > LIMIT as u64;
+                    match decode_utf8(data, truncated) {
+                        Some(text) => {
+                            if truncated {
                                 let note = format!("\n[truncated: showing {} of {} bytes]", text.len(), total_size);
                                 format!("{}{}", text, note)
                             } else {
                                 text
                             }
                         }
-                        Err(_) => format!("[binary file, {} bytes]", total_size),
+                        None => format!("[binary file, {} bytes]", total_size),
                     }
                 };
 
@@ -396,7 +396,8 @@ impl<O: Os> Session<O> {
 
         // Prepare detail (bounded to 2 KiB).
         let detail = if content.len() > 2048 {
-            format!("{}\n[... {} more bytes]", &content[..2048], content.len() - 2048)
+            let shown = &content[..content.floor_char_boundary(2048)];
+            format!("{}\n[... {} more bytes]", shown, content.len() - shown.len())
         } else {
             content.to_string()
         };
@@ -462,15 +463,16 @@ impl<O: Os> Session<O> {
             }
         };
 
+        let summary = if command.len() > 200 {
+            format!("Run: {}…", &command[..command.floor_char_boundary(200)])
+        } else {
+            format!("Run: {}", command)
+        };
+
         // Check policy: forbid commands with "anthropic.key" or "/config" (case-insensitive).
         let command_lower = command.to_lowercase();
         if command_lower.contains("anthropic.key") || command_lower.contains("/config") {
             let outcome = Outcome::Refused;
-            let summary = if command.len() > 200 {
-                format!("Run: {}…", &command[..200])
-            } else {
-                format!("Run: {}", command)
-            };
             self.log.push(LogEntry {
                 tool: "run_command".to_string(),
                 summary,
@@ -481,12 +483,6 @@ impl<O: Os> Session<O> {
                 is_error: true,
             };
         }
-
-        let summary = if command.len() > 200 {
-            format!("Run: {}…", &command[..200])
-        } else {
-            format!("Run: {}", command)
-        };
 
         let approval = Approval {
             tool: "run_command".to_string(),
@@ -509,11 +505,7 @@ impl<O: Os> Session<O> {
         match self.os.run_command(command, 30_000, 16_384) {
             Ok(output) => {
                 let redacted_output = self.redact_bytes(&output.output);
-                let output_text = if let Ok(s) = alloc::string::String::from_utf8(redacted_output) {
-                    s
-                } else {
-                    "[binary output]".to_string()
-                };
+                let output_text = decode_utf8(redacted_output, output.truncated).unwrap_or_else(|| "[binary output]".to_string());
 
                 let mut result = format!("exit status {}\n", output.status);
                 if output.truncated {
@@ -761,10 +753,7 @@ impl<O: Os> Session<O> {
         match self.os.fetch(url, 65_536) {
             Ok(output) => {
                 let body_text = if should_show_as_text(&output.content_type) {
-                    match alloc::string::String::from_utf8(output.body.clone()) {
-                        Ok(s) => s,
-                        Err(_) => "[binary body]".to_string(),
-                    }
+                    decode_utf8(output.body.clone(), output.truncated).unwrap_or_else(|| "[binary body]".to_string())
                 } else {
                     "[binary body]".to_string()
                 };
