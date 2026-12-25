@@ -346,7 +346,7 @@ impl DhcpClient {
             DhcpState::Bound => {
                 let elapsed = now_ms.saturating_sub(self.state_entered_at);
                 let t1 = self.lease_ms / 2;
-                let t2 = (self.lease_ms * 7) / 8;
+                let t2 = self.lease_ms - self.lease_ms / 8; // 7/8; `lease_ms * 7` overflows after 7.1 days
 
                 if elapsed >= t2 {
                     self.state = DhcpState::Rebinding;
@@ -656,7 +656,7 @@ fn extract_lease(options: &[u8]) -> Option<u32> {
                 options[offset + 4],
                 options[offset + 5],
             ]);
-            return Some(secs * 1000);
+            return Some(secs.saturating_mul(1000)); // 0xFFFFFFFF means "infinite"
         }
         offset += 2 + len;
     }

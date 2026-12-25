@@ -456,10 +456,13 @@ impl LoopDetector {
             }
         }
 
-        if self.count < 16 {
-            self.seen[self.count] = offset;
-            self.count += 1;
+        // A real name needs one or two pointers. Past 16 there is no room to remember more, so a
+        // loop further on would go unnoticed: give up instead.
+        if self.count == self.seen.len() {
+            return Err(LookupError::InvalidName);
         }
+        self.seen[self.count] = offset;
+        self.count += 1;
 
         Ok(())
     }
