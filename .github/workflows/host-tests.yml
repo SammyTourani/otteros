@@ -48,6 +48,7 @@ jobs:
       - name: Install the pinned toolchain
         run: rustup toolchain install && rustup component add clippy
       - name: Crates build without std
-        run: cd crates && cargo build --target x86_64-unknown-none --workspace
+        # line-editor is the one crate that needs std; the shell uses the copy in user/libotter.
+        run: cd crates && cargo build --target x86_64-unknown-none --workspace --exclude line-editor
       - name: Kernel lint (same as `gmake lint`)
         run: cargo clippy --tests --manifest-path kernel/Cargo.toml -- -D warnings
