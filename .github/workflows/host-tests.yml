@@ -1,0 +1,53 @@
+# Host tests for crates/ plus a kernel compile-and-lint check. Never boots the OS: `gmake check`
+# (QEMU, on the Mac) stays the milestone gate.
+name: host-tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  crates:
+    runs-on: ubuntu-latest # x86_64, so the AES-NI/PCLMUL and AVX2 paths run too (they are skipped on an Apple Silicon Mac)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup toolchain install && rustup component add clippy
+      - name: Fetch test fixtures
+        run: |
+          scripts/fetch-fonts.sh
+          scripts/fetch-jsontestsuite.sh
+          python3 scripts/fetch-html5lib-tests.py
+          # otter-tls starts a real server with Homebrew's OpenSSL path.
+          sudo mkdir -p /opt/homebrew/bin && sudo ln -s "$(command -v openssl)" /opt/homebrew/bin/openssl
+      - name: Host tests
+        working-directory: crates
+        env:
+          RUSTFLAGS: "" # drop the kernel-only flags inherited from .cargo/config.toml
+          OTTEROS_SKIP_MODEL_TESTS: "1" # the SmolLM2 files are not on the runner
+        run: |
+          T=x86_64-unknown-linux-gnu
+          cargo test --target $T --workspace --exclude otter-llm --exclude otter-local --no-fail-fast
+          # Every other test in these two crates needs the SmolLM2 files: run them on the Mac.
+          cargo test --target $T -p otter-llm -p otter-local --lib --test mathf
+
+  kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned toolchain
+        run: rustup toolchain install && rustup component add clippy
+      - name: Crates build without std
+        run: cd crates && cargo build --target x86_64-unknown-none --workspace
+      - name: Kernel lint (same as `gmake lint`)
+        run: cargo clippy --tests --manifest-path kernel/Cargo.toml -- -D warnings

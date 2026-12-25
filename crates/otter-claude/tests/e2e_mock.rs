@@ -17,7 +17,7 @@ fn spawn_mock_server() -> (u16, Child) {
     drop(listener);
 
     let child = Command::new("python3")
-        .arg("/Users/sammytourani/Projects/otteros/scripts/claude-mock-server.py")
+        .arg(concat!(env!("CARGO_MANIFEST_DIR"), "/../../scripts/claude-mock-server.py"))
         .arg("--port")
         .arg(port.to_string())
         .stdout(Stdio::null())
