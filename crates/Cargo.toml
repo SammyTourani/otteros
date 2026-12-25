@@ -18,3 +18,11 @@ opt-level = 3
 # The chat engine oracle runs SmolLM2-135M f32; optimise it even in test builds.
 [profile.dev.package.otter-local]
 opt-level = 3
+
+# RSA/ECDSA/AES test vectors and the x509 byte-flip test are pure computation; optimise them even
+# in test builds (debug assertions and overflow checks stay on).
+[profile.dev.package.otter-crypto]
+opt-level = 3
+
+[profile.dev.package.otter-x509]
+opt-level = 3

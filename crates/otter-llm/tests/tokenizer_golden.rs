@@ -60,8 +60,8 @@ fn tokenizer_golden_smollm2() {
         .unwrap_or_else(|_| "/Volumes/SammyDisk/models/otteros".to_string());
 
     let model_path = Path::new(&model_dir).join("SmolLM2-135M-Instruct.f32.otm");
-    let prompts_path = Path::new("/Users/sammytourani/Projects/otteros/tools/otter-convert/tests/fixtures/prompts/prompts.json");
-    let golden_path = Path::new("/Users/sammytourani/Projects/otteros/tools/otter-convert/tests/fixtures/smollm2/golden.json");
+    let prompts_path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/otter-convert/tests/fixtures/prompts/prompts.json"));
+    let golden_path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/otter-convert/tests/fixtures/smollm2/golden.json"));
 
     if !model_path.exists() || !prompts_path.exists() || !golden_path.exists() {
         eprintln!("tokenizer_golden_smollm2: skipping (fixtures not available)");
@@ -129,8 +129,8 @@ fn tokenizer_golden_tiny_random() {
         .unwrap_or_else(|_| "/Volumes/SammyDisk/models/otteros".to_string());
 
     let model_path = Path::new(&model_dir).join("tiny-random.f32.otm");
-    let prompts_path = Path::new("/Users/sammytourani/Projects/otteros/tools/otter-convert/tests/fixtures/prompts/prompts.json");
-    let golden_path = Path::new("/Users/sammytourani/Projects/otteros/tools/otter-convert/tests/fixtures/tiny-random/golden.json");
+    let prompts_path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/otter-convert/tests/fixtures/prompts/prompts.json"));
+    let golden_path = Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/otter-convert/tests/fixtures/tiny-random/golden.json"));
 
     if !model_path.exists() || !prompts_path.exists() || !golden_path.exists() {
         eprintln!("tokenizer_golden_tiny_random: skipping (fixtures not available)");
