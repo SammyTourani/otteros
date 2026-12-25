@@ -35,6 +35,9 @@ jobs:
           RUSTFLAGS: "" # drop the kernel-only flags inherited from .cargo/config.toml
           OTTEROS_SKIP_MODEL_TESTS: "1" # the SmolLM2 files are not on the runner
         run: |
+          # The hardware AES tests pass without testing anything on a CPU that lacks these.
+          grep -qw aes /proc/cpuinfo
+          grep -qw pclmulqdq /proc/cpuinfo
           T=x86_64-unknown-linux-gnu
           cargo test --target $T --workspace --exclude otter-llm --exclude otter-local --no-fail-fast
           # Every other test in these two crates needs the SmolLM2 files: run them on the Mac.
