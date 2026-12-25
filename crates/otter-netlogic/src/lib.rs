@@ -346,7 +346,7 @@ impl DhcpClient {
             DhcpState::Bound => {
                 let elapsed = now_ms.saturating_sub(self.state_entered_at);
                 let t1 = self.lease_ms / 2;
-                let t2 = (self.lease_ms * 7) / 8;
+                let t2 = self.lease_ms - self.lease_ms / 8; // 7/8; `lease_ms * 7` overflows after 7.1 days
 
                 if elapsed >= t2 {
                     self.state = DhcpState::Rebinding;
@@ -656,7 +656,7 @@ fn extract_lease(options: &[u8]) -> Option<u32> {
                 options[offset + 4],
                 options[offset + 5],
             ]);
-            return Some(secs * 1000);
+            return Some(secs.saturating_mul(1000)); // 0xFFFFFFFF means "infinite"
         }
         offset += 2 + len;
     }
@@ -1004,6 +1004,40 @@ mod tests {
 
         client.tick(2100);
         assert_eq!(client.state, DhcpState::Init);
+    }
+
+    /// A server reply that carries a lease time.
+    fn dhcp_reply(xid: u32, mac: MacAddr, msg_type: u8, lease_secs: u32) -> Vec<u8> {
+        let mut packet = vec![0u8; 236];
+        packet[0] = 2; // BOOTREPLY
+        packet[1] = 1; // hwtype: Ethernet
+        packet[2] = 6; // hwlen
+        packet[4..8].copy_from_slice(&xid.to_be_bytes());
+        packet[16..20].copy_from_slice(&[192, 168, 1, 50]); // yiaddr
+        packet[28..34].copy_from_slice(mac.as_bytes()); // chaddr
+        packet.extend_from_slice(&(0x63825363_u32).to_be_bytes()); // magic cookie
+        packet.extend_from_slice(&[53, 1, msg_type, 54, 4, 192, 168, 1, 1, 51, 4]);
+        packet.extend_from_slice(&lease_secs.to_be_bytes());
+        packet.push(255); // End
+        packet
+    }
+
+    #[test]
+    fn test_dhcp_long_leases() {
+        // 8 days, 50 days (more than u32::MAX milliseconds) and 0xFFFFFFFF, "infinite".
+        for lease_secs in [8 * 86_400, 50 * 86_400, u32::MAX] {
+            let mac = MacAddr::new(0x11, 0x22, 0x33, 0x44, 0x55, 0x66);
+            let mut client = DhcpClient::new(mac, 0x12345678);
+            client.tick(0);
+            client.handle_packet(&dhcp_reply(0x12345678, mac, 2, lease_secs), 0); // OFFER
+            client.handle_packet(&dhcp_reply(0x12345678, mac, 5, lease_secs), 0); // ACK
+            client.tick(1);
+            assert_eq!(client.state, DhcpState::Bound, "{lease_secs} s: the lease has just started");
+
+            let t2 = client.lease_ms - client.lease_ms / 8;
+            client.tick(t2);
+            assert_eq!(client.state, DhcpState::Rebinding, "{lease_secs} s: T2 is 7/8 of the lease");
+        }
     }
 
     #[test]
